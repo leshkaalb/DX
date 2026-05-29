@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мои заявки | Корочки.есть</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="index.html" class="logo-wrap">
+      <img src="images/logo2.jpg" alt="Логотип" class="logo-img">
+      <span class="logo-text">Корочки.есть</span>
+    </a>
+    <div id="nav-links"></div>
+  </nav>
+</header>
+
+<main class="container">
+  <div class="table-section">
+    <h1>Мои заявки</h1>
+
+    <div style="margin-bottom:1rem;">
+      <a href="application.html" class="btn-primary" style="display:inline-block; width:auto; padding:0.6rem 1.2rem; text-decoration:none;">
+        + Новая заявка
+      </a>
+    </div>
+
+    <div class="global-msg" id="global-msg"></div>
+
+    <div class="table-wrap">
+      <table id="apps-table">
+        <thead>
+          <tr>
+            <th>№</th>
+            <th>Курс</th>
+            <th>Дата</th>
+            <th>Оплата</th>
+            <th>Статус</th>
+            <th>Отзыв</th>
+          </tr>
+        </thead>
+        <tbody id="apps-body">
+          <tr><td colspan="6" class="empty-state">Загрузка...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script src="script.js"></script>
+<script>
+  async function loadApplications() {
+    let tbody = document.getElementById('apps-body');
+
+    try {
+      let resp = await fetch('/api/applications');
+
+      if (resp.status === 401) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      let apps = await resp.json();
+
+      if (apps.error) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Ошибка загрузки</td></tr>';
+        return;
+      }
+
+      if (apps.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-state">У вас пока нет заявок</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      apps.forEach(function (app, i) {
+        let tr = document.createElement('tr');
+
+        let reviewCell = '';
+        if (app.status === 'Обучение завершено') {
+          if (app.review) {
+            reviewCell = '<em style="color:#555; font-size:0.85rem;">' + escHtml(app.review) + '</em>';
+          } else {
+            reviewCell = `
+              <div class="review-form">
+                <textarea id="rev-${app.id}" placeholder="Напишите отзыв..." rows="2"></textarea>
+                <button class="btn-sm btn-success" style="margin-top:4px;"
+                  onclick="sendReview(${app.id})">Отправить</button>
+              </div>`;
+          }
+        } else {
+          reviewCell = '<span style="color:#aaa; font-size:0.82rem;">—</span>';
+        }
+
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td>${escHtml(app.course)}</td>
+          <td>${escHtml(app.app_date)}</td>
+          <td>${escHtml(app.payment_method)}</td>
+          <td>${statusBadge(app.status)}</td>
+          <td>${reviewCell}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Ошибка соединения</td></tr>';
+    }
+  }
+
+  async function sendReview(id) {
+    let textarea = document.getElementById('rev-' + id);
+    let review = textarea ? textarea.value.trim() : '';
+
+    if (!review) {
+      alert('Введите текст отзыва');
+      return;
+    }
+
+    let globalMsg = document.getElementById('global-msg');
+
+    try {
+      let resp = await fetch('/api/applications/' + id + '/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ review: review })
+      });
+      let result = await resp.json();
+
+      if (result.error) {
+        globalMsg.textContent = result.error;
+        globalMsg.className = 'global-msg error';
+      } else {
+        globalMsg.textContent = 'Отзыв успешно сохранён!';
+        globalMsg.className = 'global-msg success';
+        loadApplications();
+      }
+    } catch (err) {
+      globalMsg.textContent = 'Ошибка соединения';
+      globalMsg.className = 'global-msg error';
+    }
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  // Инициализация
+  (async function () {
+    let user = await requireAuth();
+    if (!user) return;
+    loadApplications();
+  })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Регистрация | Корочки.есть</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="index.html" class="logo-wrap">
+      <img src="images/logo2.jpg" alt="Логотип" class="logo-img">
+      <span class="logo-text">Корочки.есть</span>
+    </a>
+    <div id="nav-links">
+      <a href="index.html">Главная</a>
+      <a href="login.html">Войти</a>
+    </div>
+  </nav>
+</header>
+
+<main class="form-page">
+  <div class="form-box">
+    <h1>Регистрация</h1>
+
+    <div class="global-msg" id="global-msg"></div>
+
+    <form id="reg-form" novalidate>
+
+      <div class="form-group">
+        <label for="login">Логин *</label>
+        <input type="text" id="login" placeholder="Только латиница и цифры, мин. 6">
+        <div class="error-msg" id="login-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Пароль *</label>
+        <input type="password" id="password" placeholder="Минимум 8 символов">
+        <div class="error-msg" id="password-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="full_name">ФИО *</label>
+        <input type="text" id="full_name" placeholder="Фамилия Имя Отчество (кириллица)">
+        <div class="error-msg" id="full_name-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Телефон *</label>
+        <input type="text" id="phone" placeholder="8(XXX)XXX-XX-XX">
+        <div class="error-msg" id="phone-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email *</label>
+        <input type="email" id="email" placeholder="example@mail.ru">
+        <div class="error-msg" id="email-error"></div>
+      </div>
+
+      <button type="submit" class="btn-primary">Зарегистрироваться</button>
+
+    </form>
+
+    <div class="form-footer">
+      Уже есть аккаунт? <a href="login.html">Войти</a>
+    </div>
+  </div>
+</main>
+
+<script src="script.js"></script>
+<script>
+  let fields = ['login', 'password', 'full_name', 'phone', 'email'];
+
+  // Очищаем ошибки при вводе
+  fields.forEach(function (id) {
+    document.getElementById(id).addEventListener('input', function () {
+      clearFieldError(id);
+    });
+  });
+
+  // Авто-форматирование телефона: 8(XXX)XXX-XX-XX
+  document.getElementById('phone').addEventListener('input', function () {
+    let v = this.value.replace(/\D/g, '');
+    if (v.length === 0) { this.value = ''; return; }
+    if (v[0] !== '8') { v = '8' + v; }
+    if (v.length > 11) v = v.slice(0, 11);
+
+    let out = '8';
+    if (v.length > 1) out += '(' + v.slice(1, 4);
+    if (v.length >= 4) out += ')';
+    if (v.length > 4) out += v.slice(4, 7);
+    if (v.length >= 7) out += '-';
+    if (v.length > 7) out += v.slice(7, 9);
+    if (v.length >= 9) out += '-';
+    if (v.length > 9) out += v.slice(9, 11);
+
+    this.value = out;
+  });
+
+  function validate() {
+    let ok = true;
+
+    let login = document.getElementById('login').value.trim();
+    let password = document.getElementById('password').value;
+    let full_name = document.getElementById('full_name').value.trim();
+    let phone = document.getElementById('phone').value.trim();
+    let email = document.getElementById('email').value.trim();
+
+    // Логин: латиница + цифры, мин 6
+    if (!/^[a-zA-Z0-9]{6,}$/.test(login)) {
+      showFieldError('login', 'Только латинские буквы и цифры, минимум 6 символов');
+      ok = false;
+    }
+
+    // Пароль: мин 8
+    if (password.length < 8) {
+      showFieldError('password', 'Пароль должен быть не менее 8 символов');
+      ok = false;
+    }
+
+    // ФИО: кириллица + пробелы
+    if (!/^[а-яёА-ЯЁ\s]+$/.test(full_name) || full_name.length < 2) {
+      showFieldError('full_name', 'Только кириллица и пробелы, заполните полностью');
+      ok = false;
+    }
+
+    // Телефон: 8(XXX)XXX-XX-XX
+    if (!/^8\(\d{3}\)\d{3}-\d{2}-\d{2}$/.test(phone)) {
+      showFieldError('phone', 'Формат: 8(XXX)XXX-XX-XX');
+      ok = false;
+    }
+
+    // Email
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showFieldError('email', 'Введите корректный email');
+      ok = false;
+    }
+
+    return ok;
+  }
+
+  document.getElementById('reg-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    let globalMsg = document.getElementById('global-msg');
+    globalMsg.className = 'global-msg';
+    globalMsg.textContent = '';
+
+    // Очистить все ошибки
+    fields.forEach(function (id) { clearFieldError(id); });
+
+    if (!validate()) return;
+
+    let data = {
+      login:     document.getElementById('login').value.trim(),
+      password:  document.getElementById('password').value,
+      full_name: document.getElementById('full_name').value.trim(),
+      phone:     document.getElementById('phone').value.trim(),
+      email:     document.getElementById('email').value.trim()
+    };
+
+    try {
+      let resp = await fetch('/api/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      let result = await resp.json();
+
+      if (result.error) {
+        globalMsg.textContent = result.error;
+        globalMsg.className = 'global-msg error';
+      } else {
+        globalMsg.textContent = 'Регистрация успешна! Сейчас перенаправим...';
+        globalMsg.className = 'global-msg success';
+        setTimeout(function () {
+          window.location.href = 'login.html';
+        }, 1500);
+      }
+    } catch (err) {
+      globalMsg.textContent = 'Ошибка соединения с сервером';
+      globalMsg.className = 'global-msg error';
+    }
+  });
+</script>
+
+</body>
+</html>

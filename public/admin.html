@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Панель администратора | Корочки.есть</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="index.html" class="logo-wrap">
+      <img src="images/logo2.jpg" alt="Логотип" class="logo-img">
+      <span class="logo-text">Корочки.есть</span>
+    </a>
+    <div id="nav-links"></div>
+  </nav>
+</header>
+
+<main class="container">
+  <div class="table-section">
+    <h1>Панель администратора</h1>
+
+    <div class="global-msg" id="global-msg"></div>
+
+    <!-- Фильтр по статусу -->
+    <div class="filter-bar">
+      <label for="filter-status" style="font-weight:bold; font-size:0.9rem;">Фильтр по статусу:</label>
+      <select id="filter-status" onchange="applyFilter()">
+        <option value="all">Все</option>
+        <option value="Новая">Новая</option>
+        <option value="Идет обучение">Идет обучение</option>
+        <option value="Обучение завершено">Обучение завершено</option>
+      </select>
+    </div>
+
+    <div class="total-info" id="total-info"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Логин</th>
+            <th>ФИО</th>
+            <th>Курс</th>
+            <th>Дата</th>
+            <th>Оплата</th>
+            <th>Статус</th>
+            <th>Отзыв</th>
+            <th>Действия</th>
+          </tr>
+        </thead>
+        <tbody id="admin-body">
+          <tr><td colspan="9" class="empty-state">Загрузка...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Пагинация -->
+    <div class="pagination" id="pagination"></div>
+  </div>
+</main>
+
+<script src="script.js"></script>
+<script>
+  let currentPage = 1;
+
+  function applyFilter() {
+    currentPage = 1;
+    loadApplications();
+  }
+
+  async function loadApplications() {
+    let status = document.getElementById('filter-status').value;
+    let tbody = document.getElementById('admin-body');
+    let pag = document.getElementById('pagination');
+    let totalInfo = document.getElementById('total-info');
+
+    tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Загрузка...</td></tr>';
+    pag.innerHTML = '';
+    totalInfo.textContent = '';
+
+    try {
+      let url = '/api/admin/applications?page=' + currentPage + '&status=' + encodeURIComponent(status);
+      let resp = await fetch(url);
+
+      if (resp.status === 401 || resp.status === 403) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      let data = await resp.json();
+
+      if (data.error) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Ошибка: ' + data.error + '</td></tr>';
+        return;
+      }
+
+      totalInfo.textContent = 'Всего заявок: ' + data.total;
+
+      if (data.rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Заявки не найдены</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = '';
+      data.rows.forEach(function (app) {
+        let tr = document.createElement('tr');
+
+        let nextStatus = '';
+        let btnHtml = '';
+        if (app.status === 'Новая') {
+          nextStatus = 'Идет обучение';
+          btnHtml = '<button class="btn-sm btn-info" onclick="changeStatus(' + app.id + ', \'Идет обучение\')">→ Идет обучение</button>';
+        } else if (app.status === 'Идет обучение') {
+          nextStatus = 'Обучение завершено';
+          btnHtml = '<button class="btn-sm btn-success" onclick="changeStatus(' + app.id + ', \'Обучение завершено\')">→ Завершено</button>';
+        } else {
+          btnHtml = '<span style="color:#aaa; font-size:0.82rem;">—</span>';
+        }
+
+        let reviewText = app.review
+          ? '<span style="font-size:0.82rem; color:#555;">' + escHtml(app.review) + '</span>'
+          : '<span style="color:#aaa;">—</span>';
+
+        tr.innerHTML = `
+          <td>${app.id}</td>
+          <td>${escHtml(app.login)}</td>
+          <td>${escHtml(app.full_name)}</td>
+          <td style="max-width:160px; word-break:break-word;">${escHtml(app.course)}</td>
+          <td>${escHtml(app.app_date)}</td>
+          <td>${escHtml(app.payment_method)}</td>
+          <td>${statusBadge(app.status)}</td>
+          <td style="max-width:140px; word-break:break-word;">${reviewText}</td>
+          <td>${btnHtml}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Пагинация
+      if (data.pages > 1) {
+        for (let p = 1; p <= data.pages; p++) {
+          let btn = document.createElement('button');
+          btn.className = 'page-btn' + (p === currentPage ? ' active' : '');
+          btn.textContent = p;
+          btn.dataset.page = p;
+          btn.addEventListener('click', function () {
+            currentPage = parseInt(this.dataset.page);
+            loadApplications();
+          });
+          pag.appendChild(btn);
+        }
+      }
+
+    } catch (err) {
+      tbody.innerHTML = '<tr><td colspan="9" class="empty-state">Ошибка соединения</td></tr>';
+    }
+  }
+
+  async function changeStatus(id, newStatus) {
+    let globalMsg = document.getElementById('global-msg');
+    globalMsg.className = 'global-msg';
+
+    try {
+      let resp = await fetch('/api/admin/applications/' + id + '/status', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      let result = await resp.json();
+
+      if (result.error) {
+        globalMsg.textContent = result.error;
+        globalMsg.className = 'global-msg error';
+      } else {
+        globalMsg.textContent = 'Статус заявки #' + id + ' изменён на «' + newStatus + '»';
+        globalMsg.className = 'global-msg success';
+        loadApplications();
+      }
+    } catch (err) {
+      globalMsg.textContent = 'Ошибка соединения';
+      globalMsg.className = 'global-msg error';
+    }
+  }
+
+  function escHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  // Инициализация: проверить роль
+  (async function () {
+    let user = await requireAdmin();
+    if (!user) return;
+    loadApplications();
+  })();
+</script>
+
+</body>
+</html>

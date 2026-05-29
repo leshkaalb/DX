@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход | Корочки.есть</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="index.html" class="logo-wrap">
+      <img src="images/logo2.jpg" alt="Логотип" class="logo-img">
+      <span class="logo-text">Корочки.есть</span>
+    </a>
+    <div id="nav-links">
+      <a href="index.html">Главная</a>
+      <a href="register.html">Регистрация</a>
+    </div>
+  </nav>
+</header>
+
+<main class="form-page">
+  <div class="form-box">
+    <h1>Вход в аккаунт</h1>
+
+    <div class="global-msg" id="global-msg"></div>
+
+    <form id="login-form" novalidate>
+
+      <div class="form-group">
+        <label for="login">Логин *</label>
+        <input type="text" id="login" placeholder="Введите логин">
+        <div class="error-msg" id="login-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Пароль *</label>
+        <input type="password" id="password" placeholder="Введите пароль">
+        <div class="error-msg" id="password-error"></div>
+      </div>
+
+      <button type="submit" class="btn-primary">Войти</button>
+
+    </form>
+
+    <div class="form-footer">
+      Нет аккаунта? <a href="register.html">Зарегистрироваться</a>
+    </div>
+  </div>
+</main>
+
+<script src="script.js"></script>
+<script>
+  // Очищать ошибки при вводе
+  ['login', 'password'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', function () {
+      clearFieldError(id);
+    });
+  });
+
+  document.getElementById('login-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    let globalMsg = document.getElementById('global-msg');
+    globalMsg.className = 'global-msg';
+    globalMsg.textContent = '';
+
+    clearFieldError('login');
+    clearFieldError('password');
+
+    let login    = document.getElementById('login').value.trim();
+    let password = document.getElementById('password').value;
+
+    if (!login) {
+      showFieldError('login', 'Введите логин');
+      return;
+    }
+    if (!password) {
+      showFieldError('password', 'Введите пароль');
+      return;
+    }
+
+    try {
+      let resp = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ login: login, password: password })
+      });
+      let result = await resp.json();
+
+      if (result.error) {
+        globalMsg.textContent = result.error;
+        globalMsg.className = 'global-msg error';
+      } else {
+        // Перенаправить в зависимости от роли
+        if (result.role === 'admin') {
+          window.location.href = 'admin.html';
+        } else {
+          window.location.href = 'profile.html';
+        }
+      }
+    } catch (err) {
+      globalMsg.textContent = 'Ошибка соединения с сервером';
+      globalMsg.className = 'global-msg error';
+    }
+  });
+</script>
+
+</body>
+</html>

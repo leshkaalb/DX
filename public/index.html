@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Главная | Корочки.есть</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="index.html" class="logo-wrap">
+      <img src="images/logo2.jpg" alt="Логотип" class="logo-img">
+      <span class="logo-text">Корочки.есть</span>
+    </a>
+    <div id="nav-links">
+      <a href="login.html">Войти</a>
+      <a href="register.html">Регистрация</a>
+    </div>
+  </nav>
+</header>
+
+<main class="container">
+
+  <!-- СЛАЙДЕР -->
+  <div class="slider-wrapper">
+
+    <div class="slide active" style="background-image:url('images/slider2.jpg')">
+      <h2>Основы алгоритмизации и программирования</h2>
+      <p>Научитесь мыслить логически и писать код с нуля</p>
+    </div>
+
+    <div class="slide" style="background-image:url('images/slider3.jpg')">
+      <h2>Основы веб-дизайна</h2>
+      <p>Создавайте красивые и удобные сайты</p>
+    </div>
+
+    <div class="slide" style="background-image:url('images/slider.jpg')">
+      <h2>Основы проектирования баз данных</h2>
+      <p>Освойте SQL и проектирование информационных систем</p>
+    </div>
+
+    <div class="slide" style="background-image:url('images/slider4.jpg')">
+      <h2>Корочки.есть — ваш путь к знаниям</h2>
+      <p>Онлайн-курсы с официальным подтверждением</p>
+    </div>
+
+    <button class="slider-btn prev" id="prev-btn">&#8249;</button>
+    <button class="slider-btn next" id="next-btn">&#8250;</button>
+
+    <div class="slider-dots">
+      <button class="dot active" data-index="0"></button>
+      <button class="dot" data-index="1"></button>
+      <button class="dot" data-index="2"></button>
+      <button class="dot" data-index="3"></button>
+    </div>
+
+  </div>
+
+  <!-- КАРТОЧКИ -->
+  <div class="home-info">
+    <div class="info-card">
+      <h3>3 курса</h3>
+      <p>Выберите подходящий курс и запишитесь онлайн</p>
+    </div>
+    <div class="info-card">
+      <h3>Онлайн-формат</h3>
+      <p>Учитесь в удобное время из любого места</p>
+    </div>
+    <div class="info-card">
+      <h3>Официальный документ</h3>
+      <p>По окончании курса вы получите сертификат</p>
+    </div>
+  </div>
+
+</main>
+
+
+
+<script src="script.js"></script>
+<script>
+  // ---- Слайдер ----
+  let slides = document.querySelectorAll('.slide');
+  let dots   = document.querySelectorAll('.dot');
+  let current = 0;
+  let timer;
+
+  function goTo(index) {
+    slides[current].classList.remove('active');
+    dots[current].classList.remove('active');
+    current = (index + slides.length) % slides.length;
+    slides[current].classList.add('active');
+    dots[current].classList.add('active');
+  }
+
+  function startAuto() {
+    timer = setInterval(function () { goTo(current + 1); }, 3000);
+  }
+
+  function resetAuto() {
+    clearInterval(timer);
+    startAuto();
+  }
+
+  document.getElementById('prev-btn').addEventListener('click', function () {
+    goTo(current - 1);
+    resetAuto();
+  });
+
+  document.getElementById('next-btn').addEventListener('click', function () {
+    goTo(current + 1);
+    resetAuto();
+  });
+
+  dots.forEach(function (dot) {
+    dot.addEventListener('click', function () {
+      goTo(parseInt(dot.getAttribute('data-index')));
+      resetAuto();
+    });
+  });
+
+  startAuto();
+</script>
+
+</body>
+</html>

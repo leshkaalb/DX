@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Подать заявку | Корочки.есть</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <nav>
+    <a href="index.html" class="logo-wrap">
+      <img src="images/logo2.jpg" alt="Логотип" class="logo-img">
+      <span class="logo-text">Корочки.есть</span>
+    </a>
+    <div id="nav-links"></div>
+  </nav>
+</header>
+
+<main class="form-page">
+  <div class="form-box">
+    <h1>Подать заявку</h1>
+
+    <div class="global-msg" id="global-msg"></div>
+
+    <form id="app-form" novalidate>
+
+      <div class="form-group">
+        <label for="course_id">Курс *</label>
+        <select id="course_id">
+          <option value="">— Выберите курс —</option>
+        </select>
+        <div class="error-msg" id="course_id-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="app_date">Желаемая дата начала *</label>
+        <input type="text" id="app_date" placeholder="ДД.ММ.ГГГГ" maxlength="10">
+        <div class="error-msg" id="app_date-error"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Способ оплаты *</label>
+        <div class="radio-group">
+          <label>
+            <input type="radio" name="payment_method" value="Наличные" checked>
+            Наличные
+          </label>
+          <label>
+            <input type="radio" name="payment_method" value="Перевод">
+            Перевод
+          </label>
+        </div>
+        <div class="error-msg" id="payment-error"></div>
+      </div>
+
+      <button type="submit" class="btn-primary">Отправить заявку</button>
+
+    </form>
+  </div>
+</main>
+
+<script src="script.js"></script>
+<script>
+  // Проверить авторизацию
+  (async function () {
+    let user = await requireAuth();
+    if (!user) return;
+
+    // Загрузить курсы
+    let resp = await fetch('/api/courses');
+    let courses = await resp.json();
+    let select = document.getElementById('course_id');
+    courses.forEach(function (c) {
+      let opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.name;
+      select.appendChild(opt);
+    });
+  })();
+
+  // Очистить ошибки при изменении
+  ['course_id', 'app_date'].forEach(function (id) {
+    document.getElementById(id).addEventListener('change', function () {
+      clearFieldError(id);
+    });
+    document.getElementById(id).addEventListener('input', function () {
+      clearFieldError(id);
+    });
+  });
+
+  // Авто-форматирование даты: добавляем точки
+  document.getElementById('app_date').addEventListener('input', function () {
+    let v = this.value.replace(/\D/g, '');
+    if (v.length > 2) v = v.slice(0, 2) + '.' + v.slice(2);
+    if (v.length > 5) v = v.slice(0, 5) + '.' + v.slice(5, 9);
+    this.value = v;
+  });
+
+  document.getElementById('app-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    let globalMsg = document.getElementById('global-msg');
+    globalMsg.className = 'global-msg';
+    globalMsg.textContent = '';
+
+    clearFieldError('course_id');
+    clearFieldError('app_date');
+
+    let course_id = document.getElementById('course_id').value;
+    let app_date  = document.getElementById('app_date').value.trim();
+    let payment   = document.querySelector('input[name="payment_method"]:checked');
+
+    let ok = true;
+
+    if (!course_id) {
+      showFieldError('course_id', 'Выберите курс');
+      ok = false;
+    }
+
+    if (!/^\d{2}\.\d{2}\.\d{4}$/.test(app_date)) {
+      showFieldError('app_date', 'Формат даты: ДД.ММ.ГГГГ');
+      ok = false;
+    }
+
+    if (!payment) {
+      showFieldError('payment', 'Выберите способ оплаты');
+      ok = false;
+    }
+
+    if (!ok) return;
+
+    try {
+      let resp = await fetch('/api/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          course_id: course_id,
+          app_date: app_date,
+          payment_method: payment.value
+        })
+      });
+
+      let result = await resp.json();
+
+      if (result.error) {
+        globalMsg.textContent = result.error;
+        globalMsg.className = 'global-msg error';
+      } else {
+        globalMsg.textContent = 'Заявка успешно отправлена! Переходим к вашим заявкам...';
+        globalMsg.className = 'global-msg success';
+        setTimeout(function () {
+          window.location.href = 'profile.html';
+        }, 1800);
+      }
+    } catch (err) {
+      globalMsg.textContent = 'Ошибка соединения с сервером';
+      globalMsg.className = 'global-msg error';
+    }
+  });
+</script>
+
+</body>
+</html>
